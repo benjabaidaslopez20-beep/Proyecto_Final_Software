@@ -28,10 +28,23 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
     // El DNI se guarda solo con números (sin puntos ni espacios)
     $datos["documento"] = preg_replace("/\D/", "", $datos["documento"]);
 
+    // El teléfono se guarda solo con números (sin espacios, guiones ni paréntesis)
+    $datos["telefono"] = preg_replace("/\D/", "", $datos["telefono"]);
+
 
     if ($datos["nombre"] === "") {
 
         $error = "El nombre y apellido es obligatorio.";
+
+    } elseif ($datos["documento"] !== "" && !preg_match('/^\d{7,8}$/', $datos["documento"])) {
+
+        // El DNI es opcional, pero si se carga debe tener 7 u 8 números
+        $error = "El DNI debe tener entre 7 y 8 números.";
+
+    } elseif ($datos["telefono"] !== "" && !preg_match('/^\d{10,13}$/', $datos["telefono"])) {
+
+        // El teléfono es opcional, pero si se carga debe tener entre 10 y 13 números
+        $error = "El número de contacto debe tener entre 10 y 13 números (con código de área).";
 
     } elseif ($datos["email"] !== "" && !filter_var($datos["email"], FILTER_VALIDATE_EMAIL)) {
 
@@ -168,6 +181,16 @@ function mostrar($valor)
     <link rel="stylesheet" href="../css/formularios.css?v=1">
 
     <link rel="stylesheet" href="../css/clientes.css?v=1">
+
+    <style>
+        .cli-aviso-dni {
+            display: block;
+            min-height: 16px;
+            margin-top: 4px;
+            font-size: 12px;
+            color: #c62828;
+        }
+    </style>
 
 </head>
 
@@ -385,10 +408,14 @@ function mostrar($valor)
                     <input
                         type="text"
                         name="documento"
-                        maxlength="20"
+                        id="campoDni"
+                        pattern="\d{7,8}"
                         inputmode="numeric"
+                        autocomplete="off"
+                        title="El DNI debe tener 7 u 8 números"
                         value="<?php echo htmlspecialchars($datos["documento"]); ?>"
                     >
+                    <small class="cli-aviso-dni" id="avisoDni"></small>
                 </div>
 
                 <div class="campo">
@@ -396,7 +423,10 @@ function mostrar($valor)
                     <input
                         type="text"
                         name="cuit"
-                        maxlength="20"
+                        id="campoCuit"
+                        maxlength="13"
+                        inputmode="numeric"
+                        autocomplete="off"
                         placeholder="20-12345678-9"
                         value="<?php echo htmlspecialchars($datos["cuit"]); ?>"
                     >
@@ -412,9 +442,15 @@ function mostrar($valor)
                     <input
                         type="text"
                         name="telefono"
-                        maxlength="50"
+                        id="campoTelefono"
+                        pattern="\d{10,13}"
+                        inputmode="numeric"
+                        autocomplete="off"
+                        placeholder="Ej: 3424123456"
+                        title="Código de área + número, entre 10 y 13 números"
                         value="<?php echo htmlspecialchars($datos["telefono"]); ?>"
                     >
+                    <small class="cli-aviso-dni" id="avisoTelefono"></small>
                 </div>
 
                 <div class="campo">
@@ -474,6 +510,108 @@ function mostrar($valor)
         document.getElementById("btnCancelarModal").addEventListener("click", function () {
             modal.close();
         });
+
+        // ---- DNI: solo números, entre 7 y 8, con avisos ----
+        var campoDni = document.getElementById("campoDni");
+        var avisoDni = document.getElementById("avisoDni");
+
+        function actualizarAvisoDni(advertencia) {
+
+            if (advertencia) {
+                avisoDni.textContent = advertencia;
+                return;
+            }
+
+            var largo = campoDni.value.length;
+
+            if (largo > 0 && largo < 7) {
+                avisoDni.textContent = "El DNI debe tener 7 u 8 números (" + largo + " cargados).";
+            } else {
+                avisoDni.textContent = "";
+            }
+        }
+
+        campoDni.addEventListener("input", function () {
+
+            var original = campoDni.value;
+            var limpio = original.replace(/\D/g, "");
+            var advertencia = "";
+
+            if (limpio !== original) {
+                advertencia = "Solo se pueden ingresar números.";
+            }
+
+            if (limpio.length > 8) {
+                limpio = limpio.substring(0, 8);
+                advertencia = "El DNI no puede tener más de 8 números.";
+            }
+
+            campoDni.value = limpio;
+            actualizarAvisoDni(advertencia);
+        });
+
+        actualizarAvisoDni("");
+
+        // ---- CUIT: formato automático XX-XXXXXXXX-X ----
+        var campoCuit = document.getElementById("campoCuit");
+
+        function formatearCuit() {
+
+            var n = campoCuit.value.replace(/\D/g, "").substring(0, 11);
+
+            if (n.length > 10) {
+                campoCuit.value = n.substring(0, 2) + "-" + n.substring(2, 10) + "-" + n.substring(10);
+            } else if (n.length > 2) {
+                campoCuit.value = n.substring(0, 2) + "-" + n.substring(2);
+            } else {
+                campoCuit.value = n;
+            }
+        }
+
+        campoCuit.addEventListener("input", formatearCuit);
+
+        formatearCuit();
+
+        // ---- Teléfono: solo números, entre 10 y 13, con avisos ----
+        var campoTelefono = document.getElementById("campoTelefono");
+        var avisoTelefono = document.getElementById("avisoTelefono");
+
+        function actualizarAvisoTelefono(advertencia) {
+
+            if (advertencia) {
+                avisoTelefono.textContent = advertencia;
+                return;
+            }
+
+            var largo = campoTelefono.value.length;
+
+            if (largo > 0 && largo < 10) {
+                avisoTelefono.textContent = "Cargá el código de área + número, sin 0 ni 15 (" + largo + " de 10 números).";
+            } else {
+                avisoTelefono.textContent = "";
+            }
+        }
+
+        campoTelefono.addEventListener("input", function () {
+
+            var original = campoTelefono.value;
+            var limpio = original.replace(/\D/g, "");
+            var advertencia = "";
+
+            if (limpio !== original) {
+                advertencia = "Solo se pueden ingresar números.";
+            }
+
+            if (limpio.length > 13) {
+                limpio = limpio.substring(0, 13);
+                advertencia = "El número no puede tener más de 13 dígitos.";
+            }
+
+            campoTelefono.value = limpio;
+            actualizarAvisoTelefono(advertencia);
+        });
+
+        actualizarAvisoTelefono("");
 
         // Cerrar al hacer click en el fondo oscuro
         modal.addEventListener("click", function (e) {
