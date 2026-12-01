@@ -279,10 +279,6 @@ $prefijo = "../";
             select.name = "producto_id[]";
             select.className = "select-campo";
             select.required = true;
-            select.add(new Option("— Elegir producto —", ""));
-            productos.forEach(function (p) {
-                select.add(new Option(p.codigo + " · " + p.nombre + " (stock " + p.stock + ")", p.id));
-            });
 
             // Cantidad
             const cant = document.createElement("input");
@@ -317,9 +313,46 @@ $prefijo = "../";
             cant.oninput = recalcular;
 
             filas.appendChild(tr);
+
+            actualizarOpciones();
         }
+        // Llena una lista con todos los productos, menos los ya elegidos en otras filas
+function llenarSelect(select, elegidosOtros) {
+
+    const actual = select.value;
+
+    select.innerHTML = "";
+    select.add(new Option("— Elegir producto —", ""));
+
+    productos.forEach(function (p) {
+
+        if (elegidosOtros.has(String(p.id))) return;
+
+        select.add(new Option(p.codigo + " · " + p.nombre + " (stock " + p.stock + ")", p.id));
+    });
+
+    select.value = actual;
+}
+
+// Actualiza todas las listas: cada una excluye lo que eligieron las demás
+function actualizarOpciones() {
+
+    const selects = Array.from(filas.querySelectorAll("select"));
+
+    selects.forEach(function (s) {
+
+        const otros = new Set();
+
+        selects.forEach(function (o) {
+            if (o !== s && o.value !== "") otros.add(o.value);
+        });
+
+        llenarSelect(s, otros);
+    });
+}
 
         function recalcular() {
+            actualizarOpciones();
 
             let subtotal = 0;
 
